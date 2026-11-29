@@ -140,6 +140,8 @@ def test_mcp_tools_are_read_only_and_work():
 
     tools, result = asyncio.run(run())
     assert all(t.annotations.read_only_hint for t in tools)
+    # only these two can reach a model (INTENTOPS_LLM=openai)
+    assert {t.name for t in tools if t.annotations.open_world_hint} == {"draft_intent", "plan_service"}
     assert result["passed"] is True
 
 

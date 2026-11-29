@@ -18,9 +18,10 @@ on:
 permissions:
   contents: read
 
+# Only pull requests cancel older runs. Every commit on main gets a full scan.
 concurrency:
   group: security-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   dependencies:

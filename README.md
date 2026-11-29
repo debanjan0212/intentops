@@ -176,7 +176,7 @@ intentops render intents/ledger.yaml --cloud gcp --format helm -o rendered
 helm upgrade --install ledger rendered/charts/ledger -n finance --create-namespace -f rendered/charts/ledger/values-gcp.yaml
 
 # or Kustomize:          kubectl apply -k rendered/kustomize/ledger/overlays/gcp
-# or plain manifests:    kubectl apply -k rendered/manifests/gcp/ledger
+# or plain manifests:    kubectl apply -k rendered/gcp/ledger      (--format manifests, the default)
 # or GitOps:             --format argocd --repo-url <your GitOps repo>   (or --format flux), then commit the output
 ```
 
@@ -247,9 +247,11 @@ intentops render intent.yaml --format all --repo-url https://github.com/acme/git
 |---|---|---|
 | `helm` | one **versioned chart**: `Chart.yaml` (`version` from `chart_version`, `appVersion` from the image), portable `values.yaml`, `values-<platform>.yaml` for AWS, GCP, Azure, bare metal and kind, `values.schema.json`, `NOTES.txt`, a `helm test` hook | `helm upgrade --install payments-api ./charts/payments-api -n payments --create-namespace -f values-aws.yaml`, `helm rollback` |
 | `kustomize` | `base/` with portable defaults + `overlays/<platform>/` with small JSON6902 patches (identity, secret store, spot, spread) | `kubectl apply -k overlays/aws` |
-| `manifests` | plain YAML per platform | `kubectl apply -k manifests/aws/payments-api` |
+| `manifests` | plain YAML per platform | `kubectl apply -k aws/payments-api` |
 | `argocd` | an Argo CD `Application` per platform: Helm source from your GitOps repo, or pinned to a chart version in an OCI registry (`--chart-repo`) | commit to your GitOps repo |
 | `flux` | Flux `GitRepository` (or `OCIRepository` pinned by semver) + `HelmRelease` per platform, with install/upgrade remediation | commit to your Flux repo |
+
+**Where the files land.** `--format manifests` (the default) writes `<out>/<platform>/<name>/`, which is what the diff below compares. `--format all` puts the same files under `<out>/manifests/<platform>/<name>/`, next to `charts/`, `kustomize/`, `argocd/` and `flux/`.
 
 **Chart versioning.** `chart_version` in the intent is the chart's semver. Bump it whenever the intent changes; `helm upgrade` records a new revision, `helm rollback` returns to any earlier one, and the GitHub Action can `helm package` + `helm push` each version to an OCI registry (`chart_registry: oci://ghcr.io/acme/charts`) so Argo CD and Flux deploy an immutable, pinned chart. Each chart also carries an `intentops.io/intent-sha256` annotation, so you can see exactly which intent produced it.
 
@@ -309,7 +311,7 @@ Pinned image (digest recommended for prod) · HA replicas for 99.9%+ · PodDisru
 ## Use it in any repo (GitHub Action)
 
 ```yaml
-- uses: debanjan0212/intentops@v1
+- uses: debanjan0212/intentops@d30da595b1708ab363a666569c9721c6bbd7f91a # main, 29 Nov 2026: no release tag yet
   with:
     intents: "intents/*.yaml"
     cloud: all            # or aws / gcp / azure / your own profile
@@ -324,7 +326,7 @@ The job summary gets the policy table and the plan for every intent, and the job
 {"mcpServers": {"intentops": {"command": "intentops", "args": ["mcp"]}}}
 ```
 
-Tools: `list_clouds`, `draft_intent`, `plan_service`, `check_policy`, `render_manifests`, `compare_clouds`, `analyze_canary`. All are pure (marked `readOnlyHint`): they compute and return, they never apply anything. Ask your assistant "what would a 99.99% version of payments-api cost on GCP?" and it answers from the planner, not from a guess.
+Tools: `list_clouds`, `draft_intent`, `plan_service`, `check_policy`, `render_manifests`, `compare_clouds`, `analyze_canary`. All are read-only (marked `readOnlyHint`): they compute and return, they never apply anything. With `INTENTOPS_LLM=openai`, `draft_intent` and `plan_service` also call the configured model, so they are marked `openWorldHint`. The others never leave the process. Ask your assistant "what would a 99.99% version of payments-api cost on GCP?" and it answers from the planner, not from a guess.
 
 ## Design decisions
 

@@ -1,6 +1,7 @@
 """IntentOps as an MCP server: any AI assistant (Claude, Cursor, your own agent) can draft, plan,
-check and render platform setups, and judge canaries. Every tool is pure: it computes and returns,
-it never applies anything to a cluster.
+check and render platform setups, and judge canaries. Every tool is read-only: it computes and returns,
+it never applies anything to a cluster. Only draft_intent and plan_service may call a model
+(when INTENTOPS_LLM=openai), so only they are marked open-world.
 
 Run: intentops mcp   (stdio)
 """
@@ -16,6 +17,7 @@ from intentops.schema import ServiceIntent
 
 server = MCPServer("intentops")
 PURE = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+USES_MODEL = ToolAnnotations(readOnlyHint=True, openWorldHint=True)  # agent.chat, when INTENTOPS_LLM=openai
 
 
 def _intent(intent_yaml: str) -> ServiceIntent:
@@ -28,14 +30,14 @@ def list_clouds() -> dict:
     return {"clouds": plan.list_profiles()}
 
 
-@server.tool(annotations=PURE)
+@server.tool(annotations=USES_MODEL)
 def draft_intent(request: str) -> dict:
     """Turn a plain-English service request into a validated intent YAML plus the assumptions made."""
     intent, notes = agent.draft_intent(request)
     return {"intent_yaml": yaml.safe_dump(intent.model_dump(exclude_defaults=True), sort_keys=False), "assumptions": notes}
 
 
-@server.tool(annotations=PURE)
+@server.tool(annotations=USES_MODEL)
 def plan_service(intent_yaml: str, cloud: str = "") -> dict:
     """Replicas, error budget, burn-rate alert thresholds, canary gates and monthly cost for an intent."""
     intent = _intent(intent_yaml)
